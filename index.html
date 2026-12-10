@@ -440,26 +440,6 @@
 					and accept this waiver electronically.
 				</p>
 
-				<label class="checkbox-label">
-					<input type="checkbox" id="idVerified" name="id_verified" required />
-					Driver verified the signer is the customer or authorized owner/operator by viewing their ID.
-				</label>
-				
-				<div class="id-photo-section" data-html2canvas-ignore="true">
-				  <label for="customerIdPhoto">Customer ID Photo Required</label>
-				  <input
-					type="file"
-					id="customerIdPhoto"
-					name="customer_id_photo"
-					accept="image/*"
-					capture="environment"
-				  />
-				  <p class="id-photo-help">
-					Photograph the FRONT of the customer ID only. Fill the frame with the entire ID, keep all four corners visible, and ensure the text is in focus. The photo is temporarily processed on our server to black out detected numbers and mixed letter/number sequences. The portrait, name, signature and other nonnumeric information may remain. The original is deleted after the processed copy is safely saved; the processed copy is deleted from our server after confirmed delivery. The system tries to crop the ID; if it cannot, it may attach a redacted full-frame photograph instead. If the photograph cannot be read after three qualifying recognition failures, the system deletes the original ID and attaches a verification-unavailable notice to this service instead. Other recognition failures may require a retake. The original is never uploaded as a fallback.
-				  </p>
-                  <p id="idPhotoQualityStatus" role="status" aria-live="polite" class="id-photo-help"></p>
-				</div>
-
 				<label>Customer Signature - Confirmation of Completed Service</label>
 				<canvas id="signaturePad" class="signature-pad"></canvas>
 
@@ -474,6 +454,6 @@
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
-  <script src="script.js?v=2.40"></script>
+  <script src="script.js?v=2.41"></script>
 </body>
 </html>
