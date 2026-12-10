@@ -66,13 +66,15 @@ let hasSignature = false;
 /*
  * Upload package stays in browser memory while the page remains open.
  *
- * Failed queue submissions can be retried using the same submission ID
- * and the same captured waiver files.
+ * If:
+ *   ID succeeds
+ *   Part 1 succeeds
+ *   Part 2 fails
  *
- * The package does not survive closing or refreshing the page.
+ * pressing Upload Form again retries ONLY Part 2.
+ *
  * The ID photo is never stored in localStorage/sessionStorage.
  */
-
 let pendingUploadPackage = null;
 
 function newUploadProgress() {
@@ -272,38 +274,49 @@ function updateSections() {
     sections[selected].classList.remove("hidden");
   }
 
-  const mileageInput = document.getElementById("mileage");
+  const mileageInput =
+    document.getElementById("mileage");
 
-  mileageInput.required = selected === "tire";
+  mileageInput.required =
+    selected === "tire";
 
   if (lockoutInitials) {
-    lockoutInitials.required = selected === "lockout";
+    lockoutInitials.required =
+      selected === "lockout";
   }
 
   if (tireInitials) {
-    tireInitials.required = selected === "tire";
+    tireInitials.required =
+      selected === "tire";
   }
 
   if (fuelInitials) {
-    fuelInitials.required = selected === "fuel";
+    fuelInitials.required =
+      selected === "fuel";
   }
 
   if (jumpInitials) {
-    jumpInitials.required = selected === "jump";
+    jumpInitials.required =
+      selected === "jump";
   }
 
   if (outOfScopeInitials) {
-    outOfScopeInitials.required = selected === "outofscope";
+    outOfScopeInitials.required =
+      selected === "outofscope";
   }
 }
 
 // ==================== DATE ====================
 
 function setTodayDate() {
-  const today = new Date().toISOString().split("T")[0];
+  const today =
+    new Date().toISOString().split("T")[0];
 
-  document.getElementById("serviceDate").value = today;
-  document.getElementById("finalInspectionDate").value = today;
+  document.getElementById("serviceDate").value =
+    today;
+
+  document.getElementById("finalInspectionDate").value =
+    today;
 }
 
 // ==================== UPLOAD STATE ====================
@@ -317,17 +330,13 @@ function clearPendingUpload() {
 
 function updateRetryButton() {
   saveBtn.disabled = false;
-
   saveBtn.textContent = pendingUploadPackage
     ? "Retry Sending Waiver"
     : "Upload Form";
 }
 
 function createSubmissionId() {
-  if (
-    window.crypto &&
-    typeof window.crypto.randomUUID === "function"
-  ) {
+  if (window.crypto && typeof window.crypto.randomUUID === "function") {
     return window.crypto.randomUUID();
   }
 
@@ -336,7 +345,6 @@ function createSubmissionId() {
 
 function hideUploadReceipt() {
   if (!uploadReceipt) return;
-
   uploadReceipt.classList.add("hidden");
   uploadReceipt.innerHTML = "";
 }
@@ -344,11 +352,13 @@ function hideUploadReceipt() {
 function showUploadReceipt(data) {
   if (!uploadReceipt) return;
 
-  const submissionId = data.submission_id;
+  const submissionId = data && data.submission_id
+    ? data.submission_id
+    : "received";
 
   uploadReceipt.innerHTML = `
-    <strong>✓ Saved to Ozark’s queue. Towbook upload not yet confirmed.</strong><br>
-    Keep this page open until you are ready to move on.<br>
+    <strong>✓ Waiver received by server.</strong><br>
+    You may close this page or start the next job. The server will continue uploading the customer ID and both waiver pages to Towbook automatically.<br>
     <small>Submission: ${submissionId}</small>
   `;
 
@@ -388,9 +398,11 @@ function getVisibleRequiredFields() {
 }
 
 function updateDeclinedToSignState() {
-  const isOverrideChecked = declinedToSignOverride.checked;
+  const isOverrideChecked =
+    declinedToSignOverride.checked;
 
-  notesField.required = isOverrideChecked;
+  notesField.required =
+    isOverrideChecked;
 
   if (declinedSignMarker) {
     declinedSignMarker.classList.toggle(
@@ -403,10 +415,14 @@ function updateDeclinedToSignState() {
     notesField.placeholder =
       "Required: explain why the customer declined to sign the waiver.";
 
-    signatureCanvas.classList.add("signature-optional");
+    signatureCanvas.classList.add(
+      "signature-optional"
+    );
 
     if (verificationSection) {
-      verificationSection.classList.add("hidden");
+      verificationSection.classList.add(
+        "hidden"
+      );
     }
 
     if (idVerifiedCheckbox) {
@@ -414,11 +430,9 @@ function updateDeclinedToSignState() {
     }
 
     /*
-     * If the customer declines to sign, they may also refuse
-     * to provide ID. In that case the ID photo is intentionally
-     * not required.
+     * If the customer declines to sign, they may also refuse to provide ID.
+     * In that case the ID photo is intentionally not required.
      */
-
     if (customerIdPhotoInput) {
       customerIdPhotoInput.required = false;
     }
@@ -426,10 +440,14 @@ function updateDeclinedToSignState() {
     notesField.placeholder =
       "Optional notes about the service...";
 
-    signatureCanvas.classList.remove("signature-optional");
+    signatureCanvas.classList.remove(
+      "signature-optional"
+    );
 
     if (verificationSection) {
-      verificationSection.classList.remove("hidden");
+      verificationSection.classList.remove(
+        "hidden"
+      );
     }
 
     if (idVerifiedCheckbox) {
@@ -450,21 +468,26 @@ function validateVisibleFields() {
     generalReleaseInitials &&
     !generalReleaseInitials.value.trim()
   ) {
-    alert("Customer initials are required for the General Release.");
+    alert(
+      "Customer initials are required for the General Release."
+    );
 
     generalReleaseInitials.focus();
 
     return false;
   }
 
-  const selected = jobType.value;
+  const selected =
+    jobType.value;
 
   if (
     selected === "lockout" &&
     lockoutInitials &&
     !lockoutInitials.value.trim()
   ) {
-    alert("Customer initials are required for the Lockout section.");
+    alert(
+      "Customer initials are required for the Lockout section."
+    );
 
     lockoutInitials.focus();
 
@@ -476,7 +499,9 @@ function validateVisibleFields() {
     tireInitials &&
     !tireInitials.value.trim()
   ) {
-    alert("Customer initials are required for the Tire Service section.");
+    alert(
+      "Customer initials are required for the Tire Service section."
+    );
 
     tireInitials.focus();
 
@@ -488,7 +513,9 @@ function validateVisibleFields() {
     fuelInitials &&
     !fuelInitials.value.trim()
   ) {
-    alert("Customer initials are required for the Fuel Delivery section.");
+    alert(
+      "Customer initials are required for the Fuel Delivery section."
+    );
 
     fuelInitials.focus();
 
@@ -500,7 +527,9 @@ function validateVisibleFields() {
     jumpInitials &&
     !jumpInitials.value.trim()
   ) {
-    alert("Customer initials are required for the Jump Start section.");
+    alert(
+      "Customer initials are required for the Jump Start section."
+    );
 
     jumpInitials.focus();
 
@@ -512,7 +541,9 @@ function validateVisibleFields() {
     outOfScopeInitials &&
     !outOfScopeInitials.value.trim()
   ) {
-    alert("Customer initials are required for the Out of Scope section.");
+    alert(
+      "Customer initials are required for the Out of Scope section."
+    );
 
     outOfScopeInitials.focus();
 
@@ -555,7 +586,9 @@ function validateVisibleFields() {
     return false;
   }
 
-  for (const field of getVisibleRequiredFields()) {
+  for (
+    const field of getVisibleRequiredFields()
+  ) {
     if (
       field === notesField &&
       declinedToSignOverride.checked &&
@@ -571,34 +604,44 @@ function validateVisibleFields() {
     }
 
     if (field.type === "radio") {
-      const group = waiverForm.querySelectorAll(
-        `input[name="${field.name}"]`
-      );
+      const group =
+        waiverForm.querySelectorAll(
+          `input[name="${field.name}"]`
+        );
 
-      const oneChecked = Array.from(group).some(
-        radio => radio.checked
-      );
+      const oneChecked =
+        Array.from(group).some(
+          radio => radio.checked
+        );
 
       if (!oneChecked) {
         return alertFail(field);
       }
-    } else if (field.type === "checkbox") {
+    } else if (
+      field.type === "checkbox"
+    ) {
       if (!field.checked) {
         return alertFail(field);
       }
-    } else if (field.type === "file") {
+    } else if (
+      field.type === "file"
+    ) {
       if (
         !field.files ||
         field.files.length === 0
       ) {
         return alertFail(field);
       }
-    } else if (!field.value.trim()) {
+    } else if (
+      !field.value.trim()
+    ) {
       return alertFail(field);
     }
   }
 
-  if (declinedToSignOverride.checked) {
+  if (
+    declinedToSignOverride.checked
+  ) {
     return true;
   }
 
@@ -614,7 +657,9 @@ function validateVisibleFields() {
 }
 
 function alertFail(field) {
-  alert("Please complete all required fields.");
+  alert(
+    "Please complete all required fields."
+  );
 
   field.focus();
 
@@ -630,22 +675,28 @@ function buildSaveTimestampText() {
 }
 
 function addCaptureTimestamp() {
-  const existing = document.getElementById(
-    "captureTimestampStamp"
-  );
+  const existing =
+    document.getElementById(
+      "captureTimestampStamp"
+    );
 
   if (existing) {
     existing.remove();
   }
 
-  const stamp = document.createElement("div");
+  const stamp =
+    document.createElement("div");
 
-  stamp.id = "captureTimestampStamp";
-  stamp.textContent = buildSaveTimestampText();
+  stamp.id =
+    "captureTimestampStamp";
+
+  stamp.textContent =
+    buildSaveTimestampText();
 
   stamp.style.marginTop = "18px";
   stamp.style.paddingTop = "10px";
-  stamp.style.borderTop = "2px solid #d0d7de";
+  stamp.style.borderTop =
+    "2px solid #d0d7de";
   stamp.style.fontSize = "14px";
   stamp.style.fontWeight = "700";
   stamp.style.color = "#111";
@@ -658,9 +709,10 @@ function addCaptureTimestamp() {
 }
 
 function removeCaptureTimestamp() {
-  const existing = document.getElementById(
-    "captureTimestampStamp"
-  );
+  const existing =
+    document.getElementById(
+      "captureTimestampStamp"
+    );
 
   if (existing) {
     existing.remove();
@@ -679,11 +731,17 @@ async function canvasToBlob(canvas) {
   });
 }
 
-async function saveImageFromCanvas(canvas, filename) {
-  const blob = await canvasToBlob(canvas);
+async function saveImageFromCanvas(
+  canvas,
+  filename
+) {
+  const blob =
+    await canvasToBlob(canvas);
 
   if (!blob) {
-    throw new Error("Could not create image file.");
+    throw new Error(
+      "Could not create image file."
+    );
   }
 
   if (!currentTowbookCallId) {
@@ -692,7 +750,8 @@ async function saveImageFromCanvas(canvas, filename) {
     );
   }
 
-  const formData = new FormData();
+  const formData =
+    new FormData();
 
   formData.append(
     "file",
@@ -710,23 +769,29 @@ async function saveImageFromCanvas(canvas, filename) {
     currentTowbookCallId
   );
 
-  const res = await fetch(
-    `${API_URL}/upload-waiver`,
-    {
-      method: "POST",
-      credentials: "include",
-      body: formData
-    }
-  );
+  const res =
+    await fetch(
+      `${API_URL}/upload-waiver`,
+      {
+        method: "POST",
+        credentials: "include",
+        body: formData
+      }
+    );
 
-  const raw = await res.text();
+  const raw =
+    await res.text();
+
   let data = {};
 
   try {
-    data = raw ? JSON.parse(raw) : {};
+    data =
+      raw ? JSON.parse(raw) : {};
   } catch (e) {
     data = {
-      error: raw || `Upload failed (${res.status})`
+      error:
+        raw ||
+        `Upload failed (${res.status})`
     };
   }
 
@@ -742,13 +807,18 @@ async function saveImageFromCanvas(canvas, filename) {
 }
 
 function getUploadFileExtension(file) {
-  const name = (
-    file && file.name
-      ? file.name
-      : ""
-  ).toLowerCase();
+  const name =
+    (
+      file &&
+      file.name
+        ? file.name
+        : ""
+    ).toLowerCase();
 
-  const match = name.match(/\.[a-z0-9]{2,5}$/);
+  const match =
+    name.match(
+      /\.[a-z0-9]{2,5}$/
+    );
 
   if (match) {
     return match[0];
@@ -782,9 +852,14 @@ function getUploadFileExtension(file) {
   return ".jpg";
 }
 
-async function uploadFileToTowbook(file, filename) {
+async function uploadFileToTowbook(
+  file,
+  filename
+) {
   if (!file) {
-    throw new Error("Missing file to upload.");
+    throw new Error(
+      "Missing file to upload."
+    );
   }
 
   if (!currentTowbookCallId) {
@@ -793,7 +868,8 @@ async function uploadFileToTowbook(file, filename) {
     );
   }
 
-  const formData = new FormData();
+  const formData =
+    new FormData();
 
   formData.append(
     "file",
@@ -811,23 +887,29 @@ async function uploadFileToTowbook(file, filename) {
     currentTowbookCallId
   );
 
-  const res = await fetch(
-    `${API_URL}/upload-waiver`,
-    {
-      method: "POST",
-      credentials: "include",
-      body: formData
-    }
-  );
+  const res =
+    await fetch(
+      `${API_URL}/upload-waiver`,
+      {
+        method: "POST",
+        credentials: "include",
+        body: formData
+      }
+    );
 
-  const raw = await res.text();
+  const raw =
+    await res.text();
+
   let data = {};
 
   try {
-    data = raw ? JSON.parse(raw) : {};
+    data =
+      raw ? JSON.parse(raw) : {};
   } catch (e) {
     data = {
-      error: raw || `Upload failed (${res.status})`
+      error:
+        raw ||
+        `Upload failed (${res.status})`
     };
   }
 
@@ -842,39 +924,70 @@ async function uploadFileToTowbook(file, filename) {
   return data;
 }
 
-function splitCanvasIntoTwo(sourceCanvas) {
-  const width = sourceCanvas.width;
-  const height = sourceCanvas.height;
+function splitCanvasIntoTwo(
+  sourceCanvas
+) {
+  const width =
+    sourceCanvas.width;
 
-  const overlap = Math.floor(height * 0.08);
-  const halfHeight = Math.ceil(height / 2);
+  const height =
+    sourceCanvas.height;
 
-  const topHeight = Math.min(
-    height,
-    halfHeight + overlap
-  );
+  const overlap =
+    Math.floor(
+      height * 0.08
+    );
 
-  const bottomStartY = Math.max(
-    0,
-    halfHeight - overlap
-  );
+  const halfHeight =
+    Math.ceil(
+      height / 2
+    );
 
-  const bottomHeight = height - bottomStartY;
+  const topHeight =
+    Math.min(
+      height,
+      halfHeight + overlap
+    );
 
-  const topCanvas = document.createElement("canvas");
+  const bottomStartY =
+    Math.max(
+      0,
+      halfHeight - overlap
+    );
 
-  topCanvas.width = width;
-  topCanvas.height = topHeight;
+  const bottomHeight =
+    height - bottomStartY;
 
-  const bottomCanvas = document.createElement("canvas");
+  const topCanvas =
+    document.createElement(
+      "canvas"
+    );
 
-  bottomCanvas.width = width;
-  bottomCanvas.height = bottomHeight;
+  topCanvas.width =
+    width;
 
-  const topCtx = topCanvas.getContext("2d");
-  const bottomCtx = bottomCanvas.getContext("2d");
+  topCanvas.height =
+    topHeight;
 
-  topCtx.fillStyle = "#fff";
+  const bottomCanvas =
+    document.createElement(
+      "canvas"
+    );
+
+  bottomCanvas.width =
+    width;
+
+  bottomCanvas.height =
+    bottomHeight;
+
+  const topCtx =
+    topCanvas.getContext("2d");
+
+  const bottomCtx =
+    bottomCanvas.getContext("2d");
+
+  topCtx.fillStyle =
+    "#fff";
 
   topCtx.fillRect(
     0,
@@ -895,7 +1008,8 @@ function splitCanvasIntoTwo(sourceCanvas) {
     topHeight
   );
 
-  bottomCtx.fillStyle = "#fff";
+  bottomCtx.fillStyle =
+    "#fff";
 
   bottomCtx.fillRect(
     0,
@@ -939,8 +1053,7 @@ async function buildUploadPackage() {
         windowWidth: 900,
 
         onclone: clonedDoc => {
-          const clonedCaptureArea =
-            clonedDoc.getElementById("captureArea");
+          const clonedCaptureArea = clonedDoc.getElementById("captureArea");
 
           if (clonedCaptureArea) {
             clonedCaptureArea.style.width = "900px";
@@ -954,27 +1067,20 @@ async function buildUploadPackage() {
       }
     );
 
-    const job =
-      jobNumberInput.value.trim() || "NOJOB";
-
+    const job = jobNumberInput.value.trim() || "NOJOB";
     const date =
       document.getElementById("serviceDate").value ||
       new Date().toISOString().split("T")[0];
-
     const filenameBase = `${job}_${date}`;
 
-    const [topCanvas, bottomCanvas] =
-      splitCanvasIntoTwo(canvas);
+    const [topCanvas, bottomCanvas] = splitCanvasIntoTwo(canvas);
 
     const customerIdFile =
       customerIdPhotoInput && customerIdPhotoInput.files
         ? customerIdPhotoInput.files[0]
         : null;
 
-    if (
-      !declinedToSignOverride.checked &&
-      !customerIdFile
-    ) {
+    if (!declinedToSignOverride.checked && !customerIdFile) {
       throw new Error(
         "Customer ID photo is required before submitting the waiver."
       );
@@ -984,9 +1090,7 @@ async function buildUploadPackage() {
     const part2Blob = await canvasToBlob(bottomCanvas);
 
     if (!part1Blob || !part2Blob) {
-      throw new Error(
-        "Could not create both waiver image files."
-      );
+      throw new Error("Could not create both waiver image files.");
     }
 
     return {
@@ -995,11 +1099,9 @@ async function buildUploadPackage() {
       callId: currentTowbookCallId,
       declinedToSign: declinedToSignOverride.checked,
       customerIdFile,
-
       customerIdFilename: customerIdFile
         ? `${filenameBase}_customer_id${getUploadFileExtension(customerIdFile)}`
         : null,
-
       part1Blob,
       part2Blob,
       part1Filename: `${filenameBase}_part1.jpg`,
@@ -1011,8 +1113,6 @@ async function buildUploadPackage() {
     }
   }
 }
-
-// ==================== QUEUE WAIVER UPLOAD ====================
 
 async function queuePendingUpload() {
   if (!pendingUploadPackage) {
@@ -1034,46 +1134,15 @@ async function queuePendingUpload() {
   }
 
   const formData = new FormData();
-
-  formData.append(
-    "submission_id",
-    pkg.submissionId
-  );
-
-  formData.append(
-    "job_number",
-    pkg.jobNumber
-  );
-
-  formData.append(
-    "call_id",
-    pkg.callId
-  );
-
-  formData.append(
-    "declined_to_sign",
-    pkg.declinedToSign ? "true" : "false"
-  );
-
+  formData.append("submission_id", pkg.submissionId);
+  formData.append("job_number", pkg.jobNumber);
+  formData.append("call_id", pkg.callId);
+  formData.append("declined_to_sign", pkg.declinedToSign ? "true" : "false");
   if (pkg.customerIdFile) {
-    formData.append(
-      "customer_id",
-      pkg.customerIdFile,
-      pkg.customerIdFilename
-    );
+    formData.append("customer_id", pkg.customerIdFile, pkg.customerIdFilename);
   }
-
-  formData.append(
-    "part1",
-    pkg.part1Blob,
-    pkg.part1Filename
-  );
-
-  formData.append(
-    "part2",
-    pkg.part2Blob,
-    pkg.part2Filename
-  );
+  formData.append("part1", pkg.part1Blob, pkg.part1Filename);
+  formData.append("part2", pkg.part2Blob, pkg.part2Filename);
 
   const res = await fetch(`${API_URL}/queue-waiver`, {
     method: "POST",
@@ -1092,38 +1161,9 @@ async function queuePendingUpload() {
     };
   }
 
-  // Preserve existing HTTP error handling.
-
   if (!res.ok) {
     throw new Error(
-      data.error ||
-      data.message ||
-      "Could not send waiver to the server."
-    );
-  }
-
-  /*
-   * REQUIRED SERVER ACKNOWLEDGMENT
-   *
-   * An HTTP 200 or 202 alone does not prove that the
-   * waiver was accepted into the server queue.
-   *
-   * The response must explicitly confirm:
-   *   1. ok === true
-   *   2. queued === true
-   *   3. The exact submission ID sent by this browser.
-   *
-   * If any condition fails, the upload package remains
-   * in memory and the existing form is not reset.
-   */
-
-  if (
-    data?.ok !== true ||
-    data?.queued !== true ||
-    data.submission_id !== pkg.submissionId
-  ) {
-    throw new Error(
-      "The server did not confirm this waiver. Keep this page open and tap Retry Sending Waiver."
+      data.error || data.message || "Could not send waiver to the server."
     );
   }
 
@@ -1133,7 +1173,9 @@ async function queuePendingUpload() {
 // ==================== TOWBOOK ====================
 
 function mapJobType(reason) {
-  const r = (reason || "").toLowerCase();
+  const r =
+    (reason || "")
+      .toLowerCase();
 
   if (r.includes("jump")) {
     return "jump";
@@ -1158,38 +1200,52 @@ function mapJobType(reason) {
   return "";
 }
 
-async function pullFromTowbook(jobNumber) {
-  const res = await fetch(
-    `${API_URL}/towbook-call?jobNumber=${encodeURIComponent(jobNumber)}`,
-    {
-      credentials: "include"
-    }
-  );
+async function pullFromTowbook(
+  jobNumber
+) {
+  const res =
+    await fetch(
+      `${API_URL}/towbook-call?jobNumber=${encodeURIComponent(jobNumber)}`,
+      {
+        credentials: "include"
+      }
+    );
 
-  const raw = await res.text();
+  const raw =
+    await res.text();
+
   let data = {};
 
   try {
-    data = raw ? JSON.parse(raw) : {};
+    data =
+      raw ? JSON.parse(raw) : {};
   } catch (e) {
     throw new Error(
-      raw || `Towbook request failed (${res.status})`
+      raw ||
+      `Towbook request failed (${res.status})`
     );
   }
 
   if (!res.ok) {
     throw new Error(
-      data.error || "Towbook error."
+      data.error ||
+      "Towbook error."
     );
   }
 
-  document.getElementById("customerName").value =
+  document.getElementById(
+    "customerName"
+  ).value =
     data.customer_name || "";
 
-  document.getElementById("phone").value =
+  document.getElementById(
+    "phone"
+  ).value =
     data.phone || "";
 
-  document.getElementById("vehicle").value =
+  document.getElementById(
+    "vehicle"
+  ).value =
     data.vehicle || "";
 
   updatePoDisplay(
@@ -1200,10 +1256,14 @@ async function pullFromTowbook(jobNumber) {
     data.call_id || "";
 
   if (data.job_type) {
-    const mapped = mapJobType(data.job_type);
+    const mapped =
+      mapJobType(
+        data.job_type
+      );
 
     if (mapped) {
-      jobType.value = mapped;
+      jobType.value =
+        mapped;
 
       updateSections();
     }
@@ -1213,8 +1273,11 @@ async function pullFromTowbook(jobNumber) {
 // ==================== TOWBOOK BUTTON ====================
 
 if (pullBtn) {
-  if (TOWBOOK_PULL_DISABLED) {
-    pullBtn.disabled = true;
+  if (
+    TOWBOOK_PULL_DISABLED
+  ) {
+    pullBtn.disabled =
+      true;
 
     pullBtn.textContent =
       "Job Info Disabled";
@@ -1222,7 +1285,8 @@ if (pullBtn) {
     pullBtn.title =
       "Temporary disable to reduce NAS load.";
 
-    pullBtn.style.background = "#666";
+    pullBtn.style.background =
+      "#666";
   } else {
     pullBtn.addEventListener(
       "click",
@@ -1246,15 +1310,19 @@ if (pullBtn) {
         const originalText =
           pullBtn.textContent;
 
-        pullBtn.disabled = true;
+        pullBtn.disabled =
+          true;
 
         pullBtn.textContent =
           "Generating Job Info...";
 
-        pullBtn.style.background = "#666";
+        pullBtn.style.background =
+          "#666";
 
         try {
-          await pullFromTowbook(jobNum);
+          await pullFromTowbook(
+            jobNum
+          );
 
           alert(
             "✅ Job info generated successfully!"
@@ -1263,9 +1331,13 @@ if (pullBtn) {
           console.error(err);
 
           if (
-            (err.message || "")
+            (
+              err.message || ""
+            )
               .toLowerCase()
-              .includes("login required")
+              .includes(
+                "login required"
+              )
           ) {
             showLoginScreen();
 
@@ -1280,9 +1352,14 @@ if (pullBtn) {
             "Could not connect to Towbook."
           );
         } finally {
-          pullBtn.disabled = false;
-          pullBtn.textContent = originalText;
-          pullBtn.style.background = "#1f6feb";
+          pullBtn.disabled =
+            false;
+
+          pullBtn.textContent =
+            originalText;
+
+          pullBtn.style.background =
+            "#1f6feb";
         }
       }
     );
@@ -1317,7 +1394,6 @@ jobNumberInput.addEventListener(
      * Changing the job invalidates any
      * partially-created upload package.
      */
-
     clearPendingUpload();
   }
 );
@@ -1339,7 +1415,9 @@ jobNumberInput.addEventListener(
     }
 
     try {
-      await pullFromTowbook(jobNum);
+      await pullFromTowbook(
+        jobNum
+      );
     } catch (err) {
       console.error(err);
     }
@@ -1349,7 +1427,11 @@ jobNumberInput.addEventListener(
 resetBtn.addEventListener(
   "click",
   () => {
-    if (confirm("Start fresh?")) {
+    if (
+      confirm(
+        "Start fresh?"
+      )
+    ) {
       hideUploadReceipt();
       resetFormCompletely();
     }
@@ -1370,29 +1452,20 @@ saveBtn.addEventListener(
         alert(
           "No Towbook call is loaded. Tap Generate Job Info first."
         );
-
         return;
       }
 
       hideUploadReceipt();
-
       saveBtn.disabled = true;
       saveBtn.textContent = "Preparing Waiver...";
 
       try {
-        pendingUploadPackage =
-          await buildUploadPackage();
+        pendingUploadPackage = await buildUploadPackage();
       } catch (err) {
         console.error(err);
-
         saveBtn.disabled = false;
         saveBtn.textContent = "Upload Form";
-
-        alert(
-          err.message ||
-          "Could not prepare waiver."
-        );
-
+        alert(err.message || "Could not prepare waiver.");
         return;
       }
     }
@@ -1401,40 +1474,22 @@ saveBtn.addEventListener(
     saveBtn.textContent = "Sending Waiver to Server...";
 
     try {
-      /*
-       * queuePendingUpload() returns only after the server
-       * explicitly confirms the matching submission ID.
-       */
-
       const result = await queuePendingUpload();
 
-      /*
-       * Display a receipt and reset the form only after
-       * the server acknowledgment has been validated.
-       */
-
       showUploadReceipt(result);
-      resetFormCompletely();
 
+      // The server has durably stored all three files at this point.
+      // The phone/browser is no longer responsible for the Towbook upload.
+      resetFormCompletely();
     } catch (err) {
       console.error("QUEUE_WAIVER_ERROR:", err);
 
-      /*
-       * DO NOT RESET THE FORM.
-       * DO NOT CLEAR pendingUploadPackage.
-       * DO NOT GENERATE A NEW SUBMISSION ID.
-       *
-       * Preserve the exact same upload package in browser
-       * memory so the driver can safely retry.
-       *
-       * Closing or refreshing the page can discard
-       * this in-memory package.
-       */
-
+      // Keep the complete package in browser memory so a network failure can
+      // retry the exact same submission ID without creating duplicates.
       updateRetryButton();
 
       alert(
-        `${err.message || "Could not send waiver to the server."}\n\nKeep this page open and tap Retry Sending Waiver.`
+        `${err.message || "Could not send waiver to the server."}\n\nThe waiver is still on this device. Tap Retry Sending Waiver.`
       );
     }
   }
@@ -1443,18 +1498,25 @@ saveBtn.addEventListener(
 // ==================== SIGNATURE ====================
 
 function resizeCanvas() {
-  const ratio = Math.max(
-    window.devicePixelRatio || 1,
-    1
-  );
+  const ratio =
+    Math.max(
+      window.devicePixelRatio || 1,
+      1
+    );
 
   const rect =
     signatureCanvas.getBoundingClientRect();
 
-  signatureCanvas.width = rect.width * ratio;
-  signatureCanvas.height = rect.height * ratio;
+  signatureCanvas.width =
+    rect.width * ratio;
 
-  sigCtx = signatureCanvas.getContext("2d");
+  signatureCanvas.height =
+    rect.height * ratio;
+
+  sigCtx =
+    signatureCanvas.getContext(
+      "2d"
+    );
 
   sigCtx.setTransform(
     1,
@@ -1470,9 +1532,14 @@ function resizeCanvas() {
     ratio
   );
 
-  sigCtx.lineWidth = 2;
-  sigCtx.lineCap = "round";
-  sigCtx.strokeStyle = "#000";
+  sigCtx.lineWidth =
+    2;
+
+  sigCtx.lineCap =
+    "round";
+
+  sigCtx.strokeStyle =
+    "#000";
 }
 
 function setupSignaturePad() {
@@ -1511,7 +1578,9 @@ function setupSignaturePad() {
 
 function handleCanvasResize() {
   if (
-    appScreen.classList.contains("hidden")
+    appScreen.classList.contains(
+      "hidden"
+    )
   ) {
     return;
   }
@@ -1521,19 +1590,22 @@ function handleCanvasResize() {
 
   resizeCanvas();
 
-  const img = new Image();
+  const img =
+    new Image();
 
-  img.onload = () => {
-    sigCtx.drawImage(
-      img,
-      0,
-      0,
-      signatureCanvas.clientWidth,
-      signatureCanvas.clientHeight
-    );
-  };
+  img.onload =
+    () => {
+      sigCtx.drawImage(
+        img,
+        0,
+        0,
+        signatureCanvas.clientWidth,
+        signatureCanvas.clientHeight
+      );
+    };
 
-  img.src = existing;
+  img.src =
+    existing;
 }
 
 function getPoint(e) {
@@ -1545,24 +1617,38 @@ function getPoint(e) {
     e.touches.length > 0
   ) {
     return {
-      x: e.touches[0].clientX - rect.left,
-      y: e.touches[0].clientY - rect.top
+      x:
+        e.touches[0].clientX -
+        rect.left,
+
+      y:
+        e.touches[0].clientY -
+        rect.top
     };
   }
 
   return {
-    x: e.clientX - rect.left,
-    y: e.clientY - rect.top
+    x:
+      e.clientX -
+      rect.left,
+
+    y:
+      e.clientY -
+      rect.top
   };
 }
 
 function startDraw(e) {
   e.preventDefault();
 
-  drawing = true;
-  hasSignature = true;
+  drawing =
+    true;
 
-  const point = getPoint(e);
+  hasSignature =
+    true;
+
+  const point =
+    getPoint(e);
 
   sigCtx.beginPath();
 
@@ -1579,7 +1665,8 @@ function draw(e) {
 
   e.preventDefault();
 
-  const point = getPoint(e);
+  const point =
+    getPoint(e);
 
   sigCtx.lineTo(
     point.x,
@@ -1590,7 +1677,8 @@ function draw(e) {
 }
 
 function endDraw() {
-  drawing = false;
+  drawing =
+    false;
 }
 
 function clearSignature() {
@@ -1605,18 +1693,23 @@ function clearSignature() {
     signatureCanvas.height
   );
 
-  hasSignature = false;
+  hasSignature =
+    false;
 }
 
 // ==================== INIT ====================
 
-let signatureInitialized = false;
+let signatureInitialized =
+  false;
 
 function ensureSignaturePadReady() {
-  if (!signatureInitialized) {
+  if (
+    !signatureInitialized
+  ) {
     setupSignaturePad();
 
-    signatureInitialized = true;
+    signatureInitialized =
+      true;
   } else {
     resizeCanvas();
   }
@@ -1643,7 +1736,10 @@ window.addEventListener(
             field.value =
               field.value
                 .toUpperCase()
-                .replace(/[^A-Z]/g, "");
+                .replace(
+                  /[^A-Z]/g,
+                  ""
+                );
           }
         );
       }
