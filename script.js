@@ -53,8 +53,6 @@ const notesField = document.getElementById("notes");
 const declinedToSignOverride = document.getElementById("declinedToSignOverride");
 const declinedSignMarker = document.getElementById("declinedSignMarker");
 const verificationSection = document.getElementById("verificationSection");
-const idVerifiedCheckbox = document.getElementById("idVerified");
-const customerIdPhotoInput = document.getElementById("customerIdPhoto");
 
 const signatureCanvas = document.getElementById("signaturePad");
 const clearSignatureBtn = document.getElementById("clearSignatureBtn");
@@ -63,27 +61,8 @@ let sigCtx;
 let drawing = false;
 let hasSignature = false;
 
-/*
- * Upload package stays in browser memory while the page remains open.
- *
- * If:
- *   ID succeeds
- *   Part 1 succeeds
- *   Part 2 fails
- *
- * pressing Upload Form again retries ONLY Part 2.
- *
- * The ID photo is never stored in localStorage/sessionStorage.
- */
+// Keep the prepared waiver in memory until the server acknowledges receipt.
 let pendingUploadPackage = null;
-
-function newUploadProgress() {
-  return {
-    idUploaded: false,
-    part1Uploaded: false,
-    part2Uploaded: false
-  };
-}
 
 // ==================== AUTH ====================
 
@@ -358,7 +337,7 @@ function showUploadReceipt(data) {
 
   uploadReceipt.innerHTML = `
     <strong>✓ Waiver received by server.</strong><br>
-    You may close this page or start the next job. The server will continue uploading both waiver pages and the ID verification evidence automatically.<br>
+    You may close this page or start the next job. The server will continue uploading both waiver pages automatically.<br>
     <small>Submission: ${submissionId}</small>
   `;
 
@@ -369,7 +348,6 @@ function showUploadReceipt(data) {
 
 function resetFormCompletely() {
   waiverForm.reset();
-  showIdQuality("");
 
   currentTowbookCallId = "";
 
@@ -426,17 +404,6 @@ function updateDeclinedToSignState() {
       );
     }
 
-    if (idVerifiedCheckbox) {
-      idVerifiedCheckbox.required = false;
-    }
-
-    /*
-     * If the customer declines to sign, they may also refuse to provide ID.
-     * In that case the ID photo is intentionally not required.
-     */
-    if (customerIdPhotoInput) {
-      customerIdPhotoInput.required = false;
-    }
   } else {
     notesField.placeholder =
       "Optional notes about the service...";
@@ -451,13 +418,6 @@ function updateDeclinedToSignState() {
       );
     }
 
-    if (idVerifiedCheckbox) {
-      idVerifiedCheckbox.required = true;
-    }
-
-    if (customerIdPhotoInput) {
-      customerIdPhotoInput.required = true;
-    }
   }
 }
 
@@ -547,42 +507,6 @@ function validateVisibleFields() {
     );
 
     outOfScopeInitials.focus();
-
-    return false;
-  }
-
-  if (!declinedToSignOverride.checked) {
-    if (
-      !idVerifiedCheckbox ||
-      !idVerifiedCheckbox.checked
-    ) {
-      alert(
-        "Driver must verify the customer's ID before submitting the waiver."
-      );
-
-      if (idVerifiedCheckbox) {
-        idVerifiedCheckbox.focus();
-      }
-
-      return false;
-    }
-  }
-
-  if (
-    !declinedToSignOverride.checked &&
-    (
-      !customerIdPhotoInput ||
-      !customerIdPhotoInput.files ||
-      customerIdPhotoInput.files.length === 0
-    )
-  ) {
-    alert(
-      "Customer ID photo is required before submitting the waiver."
-    );
-
-    if (customerIdPhotoInput) {
-      customerIdPhotoInput.focus();
-    }
 
     return false;
   }
@@ -807,52 +731,6 @@ async function saveImageFromCanvas(
   return data;
 }
 
-function getUploadFileExtension(file) {
-  const name =
-    (
-      file &&
-      file.name
-        ? file.name
-        : ""
-    ).toLowerCase();
-
-  const match =
-    name.match(
-      /\.[a-z0-9]{2,5}$/
-    );
-
-  if (match) {
-    return match[0];
-  }
-
-  const type =
-    file && file.type
-      ? file.type.toLowerCase()
-      : "";
-
-  if (type.includes("png")) {
-    return ".png";
-  }
-
-  if (type.includes("webp")) {
-    return ".webp";
-  }
-
-  if (type.includes("gif")) {
-    return ".gif";
-  }
-
-  if (type.includes("heic")) {
-    return ".heic";
-  }
-
-  if (type.includes("heif")) {
-    return ".heif";
-  }
-
-  return ".jpg";
-}
-
 async function uploadFileToTowbook(
   file,
   filename
@@ -1037,142 +915,10 @@ function splitCanvasIntoTwo(
   ];
 }
 
-// ==================== LOCAL ID PHOTO QUALITY ====================
-// A conservative blur screen, not an identity or OCR check. The photo is
-// decoded locally; neither the sample pixels nor its score are sent anywhere.
-const idPhotoQualityStatus = document.getElementById("idPhotoQualityStatus");
-const idPhotoQualityCache = new WeakMap();
-
-function measureIdPhotoSharpness(rgba, width, height) {
-  const gray = new Float32Array(width * height);
-  for (let i = 0, j = 0; i < gray.length; i++, j += 4) {
-    gray[i] = rgba[j] * .299 + rgba[j + 1] * .587 + rgba[j + 2] * .114;
-  }
-  // Use local tiles rather than the whole-frame variance: smooth license
-  // backgrounds are normal, and one sharp border should not decide the score.
-  const scores = [];
-  const left = Math.max(1, Math.floor(width * .10));
-  const top = Math.max(1, Math.floor(height * .10));
-  const right = Math.min(width - 1, Math.ceil(width * .90));
-  const bottom = Math.min(height - 1, Math.ceil(height * .90));
-  const tile = 64;
-  for (let y0 = top; y0 + 24 <= bottom; y0 += tile) {
-    for (let x0 = left; x0 + 24 <= right; x0 += tile) {
-      let sum = 0, squares = 0, n = 0;
-      for (let y = y0; y < Math.min(y0 + tile, bottom); y++) {
-        for (let x = x0; x < Math.min(x0 + tile, right); x++) {
-          const i = y * width + x;
-          const v = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - width] - gray[i + width];
-          sum += v;
-          squares += v * v;
-          n++;
-        }
-      }
-      if (n) scores.push(Math.max(0, squares / n - (sum / n) ** 2));
-    }
-  }
-  scores.sort((a, b) => b - a);
-  // Reject only very low detail throughout the central region. This threshold
-  // is deliberately conservative and must be calibrated on actual phones.
-  const sharpTiles = scores.filter(score => score >= 18).length;
-  const needed = Math.max(2, Math.ceil(scores.length * .05));
-  return { ok: scores.length >= 2 && sharpTiles >= needed,
-    sharpTiles, needed, score: scores[Math.min(needed - 1, scores.length - 1)] || 0 };
-}
-
-async function inspectIdPhoto(file) {
-  if (!file || !file.size || file.size > 25000000) {
-    return { ok: false, message: "Retake the ID photo. The image is empty or too large." };
-  }
-  let bitmap = null, image = null, url = null, canvas = null;
-  try {
-    if (typeof createImageBitmap === "function") {
-      try { bitmap = await createImageBitmap(file); } catch (_) { /* use image element */ }
-    }
-    if (!bitmap) {
-      url = URL.createObjectURL(file);
-      image = new Image();
-      await new Promise((resolve, reject) => {
-        image.onload = resolve;
-        image.onerror = reject;
-        image.src = url;
-      });
-    }
-    const source = bitmap || image;
-    const width = bitmap ? bitmap.width : image.naturalWidth;
-    const height = bitmap ? bitmap.height : image.naturalHeight;
-    if (Math.min(width, height) < 480) {
-      return { ok: false, message: "Retake the ID photo. It is too small to read clearly." };
-    }
-    const scale = Math.min(1, 1200 / Math.max(width, height));
-    canvas = document.createElement("canvas");
-    canvas.width = Math.round(width * scale);
-    canvas.height = Math.round(height * scale);
-    const ctx = canvas.getContext("2d", { willReadFrequently: true });
-    if (!ctx) throw new Error("Canvas unavailable");
-    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
-    const sample = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    const result = measureIdPhotoSharpness(sample.data, canvas.width, canvas.height);
-    return result.ok ? { ok: true } : {
-      ok: false, message: "ID photo appears blurry or unreadable. Retake it closer to the ID, with good lighting and the lettering in focus."
-    };
-  } catch (_) {
-    return { ok: false, message: "This ID photo could not be checked. Retake it using your phone's camera." };
-  } finally {
-    if (bitmap) bitmap.close();
-    if (url) URL.revokeObjectURL(url);
-    if (canvas) { canvas.width = 0; canvas.height = 0; }
-    if (image) { image.onload = null; image.onerror = null; image.removeAttribute("src"); }
-  }
-}
-
-function selectedIdPhoto() {
-  return customerIdPhotoInput && customerIdPhotoInput.files ? customerIdPhotoInput.files[0] || null : null;
-}
-function qualityCheckFor(file) {
-  if (!file) return Promise.resolve({ ok: false, message: "Customer ID photo is required." });
-  if (!idPhotoQualityCache.has(file)) idPhotoQualityCache.set(file, inspectIdPhoto(file));
-  return idPhotoQualityCache.get(file);
-}
-function showIdQuality(message) {
-  if (idPhotoQualityStatus) idPhotoQualityStatus.textContent = message;
-}
-if (customerIdPhotoInput) {
-  customerIdPhotoInput.addEventListener("change", async () => {
-    const file = selectedIdPhoto();
-    if (!file) { showIdQuality(""); return; }
-    if (pendingUploadPackage) {
-      showIdQuality("A waiver is already prepared. Retry that submission or reset the form first.");
-      return;
-    }
-    showIdQuality("Checking photo clarity...");
-    const result = await qualityCheckFor(file);
-    if (selectedIdPhoto() !== file) return;
-    if (!result.ok) {
-      customerIdPhotoInput.value = "";
-      showIdQuality(result.message);
-    } else {
-      showIdQuality("Photo clarity check passed. Keep the ID lettering readable.");
-    }
-  });
-}
-
-// ==================== END LOCAL ID PHOTO QUALITY ====================
-
 // ==================== BUILD UPLOAD PACKAGE ====================
 
 async function buildUploadPackage() {
   const declinedAtCapture = declinedToSignOverride.checked;
-  const checkedIdFile = declinedAtCapture ? null : selectedIdPhoto();
-  if (!declinedAtCapture) {
-    const quality = await qualityCheckFor(checkedIdFile);
-    if (!quality.ok) {
-      if (selectedIdPhoto() === checkedIdFile && customerIdPhotoInput) customerIdPhotoInput.value = "";
-      showIdQuality(quality.message);
-      throw new Error(quality.message);
-    }
-    if (selectedIdPhoto() !== checkedIdFile) throw new Error("ID photo changed. Please try submitting again.");
-  }
   updateJobNumberDisplay();
 
   const stampElement = addCaptureTimestamp();
@@ -1209,11 +955,9 @@ async function buildUploadPackage() {
 
     const [topCanvas, bottomCanvas] = splitCanvasIntoTwo(canvas);
 
-    if (declinedToSignOverride.checked !== declinedAtCapture ||
-        (!declinedAtCapture && selectedIdPhoto() !== checkedIdFile)) {
-      throw new Error("ID photo or signature status changed. Please try submitting again.");
+    if (declinedToSignOverride.checked !== declinedAtCapture) {
+      throw new Error("Signature status changed. Please try submitting again.");
     }
-    const customerIdFile = checkedIdFile;
 
     const part1Blob = await canvasToBlob(topCanvas);
     const part2Blob = await canvasToBlob(bottomCanvas);
@@ -1226,11 +970,7 @@ async function buildUploadPackage() {
       submissionId: createSubmissionId(),
       jobNumber: job,
       callId: currentTowbookCallId,
-      declinedToSign: declinedToSignOverride.checked,
-      customerIdFile,
-      customerIdFilename: customerIdFile
-        ? `${filenameBase}_customer_id${getUploadFileExtension(customerIdFile)}`
-        : null,
+      declinedToSign: declinedAtCapture,
       part1Blob,
       part2Blob,
       part1Filename: `${filenameBase}_part1.jpg`,
@@ -1267,9 +1007,6 @@ async function queuePendingUpload() {
   formData.append("job_number", pkg.jobNumber);
   formData.append("call_id", pkg.callId);
   formData.append("declined_to_sign", pkg.declinedToSign ? "true" : "false");
-  if (pkg.customerIdFile) {
-    formData.append("customer_id", pkg.customerIdFile, pkg.customerIdFilename);
-  }
   formData.append("part1", pkg.part1Blob, pkg.part1Filename);
   formData.append("part2", pkg.part2Blob, pkg.part2Filename);
 
@@ -1607,7 +1344,7 @@ saveBtn.addEventListener(
 
       showUploadReceipt(result);
 
-      // The server has durably stored all three files at this point.
+      // The server has durably stored both waiver pages at this point.
       // The phone/browser is no longer responsible for the Towbook upload.
       resetFormCompletely();
     } catch (err) {
