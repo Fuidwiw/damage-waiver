@@ -358,7 +358,7 @@ function showUploadReceipt(data) {
 
   uploadReceipt.innerHTML = `
     <strong>✓ Waiver received by server.</strong><br>
-    You may close this page or start the next job. The server will continue uploading the customer ID and both waiver pages to Towbook automatically.<br>
+    You may close this page or start the next job. The server will continue uploading both waiver pages and the ID verification evidence automatically.<br>
     <small>Submission: ${submissionId}</small>
   `;
 
@@ -369,6 +369,7 @@ function showUploadReceipt(data) {
 
 function resetFormCompletely() {
   waiverForm.reset();
+  showIdQuality("");
 
   currentTowbookCallId = "";
 
@@ -1036,9 +1037,142 @@ function splitCanvasIntoTwo(
   ];
 }
 
+// ==================== LOCAL ID PHOTO QUALITY ====================
+// A conservative blur screen, not an identity or OCR check. The photo is
+// decoded locally; neither the sample pixels nor its score are sent anywhere.
+const idPhotoQualityStatus = document.getElementById("idPhotoQualityStatus");
+const idPhotoQualityCache = new WeakMap();
+
+function measureIdPhotoSharpness(rgba, width, height) {
+  const gray = new Float32Array(width * height);
+  for (let i = 0, j = 0; i < gray.length; i++, j += 4) {
+    gray[i] = rgba[j] * .299 + rgba[j + 1] * .587 + rgba[j + 2] * .114;
+  }
+  // Use local tiles rather than the whole-frame variance: smooth license
+  // backgrounds are normal, and one sharp border should not decide the score.
+  const scores = [];
+  const left = Math.max(1, Math.floor(width * .10));
+  const top = Math.max(1, Math.floor(height * .10));
+  const right = Math.min(width - 1, Math.ceil(width * .90));
+  const bottom = Math.min(height - 1, Math.ceil(height * .90));
+  const tile = 64;
+  for (let y0 = top; y0 + 24 <= bottom; y0 += tile) {
+    for (let x0 = left; x0 + 24 <= right; x0 += tile) {
+      let sum = 0, squares = 0, n = 0;
+      for (let y = y0; y < Math.min(y0 + tile, bottom); y++) {
+        for (let x = x0; x < Math.min(x0 + tile, right); x++) {
+          const i = y * width + x;
+          const v = 4 * gray[i] - gray[i - 1] - gray[i + 1] - gray[i - width] - gray[i + width];
+          sum += v;
+          squares += v * v;
+          n++;
+        }
+      }
+      if (n) scores.push(Math.max(0, squares / n - (sum / n) ** 2));
+    }
+  }
+  scores.sort((a, b) => b - a);
+  // Reject only very low detail throughout the central region. This threshold
+  // is deliberately conservative and must be calibrated on actual phones.
+  const sharpTiles = scores.filter(score => score >= 18).length;
+  const needed = Math.max(2, Math.ceil(scores.length * .05));
+  return { ok: scores.length >= 2 && sharpTiles >= needed,
+    sharpTiles, needed, score: scores[Math.min(needed - 1, scores.length - 1)] || 0 };
+}
+
+async function inspectIdPhoto(file) {
+  if (!file || !file.size || file.size > 25000000) {
+    return { ok: false, message: "Retake the ID photo. The image is empty or too large." };
+  }
+  let bitmap = null, image = null, url = null, canvas = null;
+  try {
+    if (typeof createImageBitmap === "function") {
+      try { bitmap = await createImageBitmap(file); } catch (_) { /* use image element */ }
+    }
+    if (!bitmap) {
+      url = URL.createObjectURL(file);
+      image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = reject;
+        image.src = url;
+      });
+    }
+    const source = bitmap || image;
+    const width = bitmap ? bitmap.width : image.naturalWidth;
+    const height = bitmap ? bitmap.height : image.naturalHeight;
+    if (Math.min(width, height) < 480) {
+      return { ok: false, message: "Retake the ID photo. It is too small to read clearly." };
+    }
+    const scale = Math.min(1, 1200 / Math.max(width, height));
+    canvas = document.createElement("canvas");
+    canvas.width = Math.round(width * scale);
+    canvas.height = Math.round(height * scale);
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    if (!ctx) throw new Error("Canvas unavailable");
+    ctx.drawImage(source, 0, 0, canvas.width, canvas.height);
+    const sample = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const result = measureIdPhotoSharpness(sample.data, canvas.width, canvas.height);
+    return result.ok ? { ok: true } : {
+      ok: false, message: "ID photo appears blurry or unreadable. Retake it closer to the ID, with good lighting and the lettering in focus."
+    };
+  } catch (_) {
+    return { ok: false, message: "This ID photo could not be checked. Retake it using your phone's camera." };
+  } finally {
+    if (bitmap) bitmap.close();
+    if (url) URL.revokeObjectURL(url);
+    if (canvas) { canvas.width = 0; canvas.height = 0; }
+    if (image) { image.onload = null; image.onerror = null; image.removeAttribute("src"); }
+  }
+}
+
+function selectedIdPhoto() {
+  return customerIdPhotoInput && customerIdPhotoInput.files ? customerIdPhotoInput.files[0] || null : null;
+}
+function qualityCheckFor(file) {
+  if (!file) return Promise.resolve({ ok: false, message: "Customer ID photo is required." });
+  if (!idPhotoQualityCache.has(file)) idPhotoQualityCache.set(file, inspectIdPhoto(file));
+  return idPhotoQualityCache.get(file);
+}
+function showIdQuality(message) {
+  if (idPhotoQualityStatus) idPhotoQualityStatus.textContent = message;
+}
+if (customerIdPhotoInput) {
+  customerIdPhotoInput.addEventListener("change", async () => {
+    const file = selectedIdPhoto();
+    if (!file) { showIdQuality(""); return; }
+    if (pendingUploadPackage) {
+      showIdQuality("A waiver is already prepared. Retry that submission or reset the form first.");
+      return;
+    }
+    showIdQuality("Checking photo clarity...");
+    const result = await qualityCheckFor(file);
+    if (selectedIdPhoto() !== file) return;
+    if (!result.ok) {
+      customerIdPhotoInput.value = "";
+      showIdQuality(result.message);
+    } else {
+      showIdQuality("Photo clarity check passed. Keep the ID lettering readable.");
+    }
+  });
+}
+
+// ==================== END LOCAL ID PHOTO QUALITY ====================
+
 // ==================== BUILD UPLOAD PACKAGE ====================
 
 async function buildUploadPackage() {
+  const declinedAtCapture = declinedToSignOverride.checked;
+  const checkedIdFile = declinedAtCapture ? null : selectedIdPhoto();
+  if (!declinedAtCapture) {
+    const quality = await qualityCheckFor(checkedIdFile);
+    if (!quality.ok) {
+      if (selectedIdPhoto() === checkedIdFile && customerIdPhotoInput) customerIdPhotoInput.value = "";
+      showIdQuality(quality.message);
+      throw new Error(quality.message);
+    }
+    if (selectedIdPhoto() !== checkedIdFile) throw new Error("ID photo changed. Please try submitting again.");
+  }
   updateJobNumberDisplay();
 
   const stampElement = addCaptureTimestamp();
@@ -1075,16 +1209,11 @@ async function buildUploadPackage() {
 
     const [topCanvas, bottomCanvas] = splitCanvasIntoTwo(canvas);
 
-    const customerIdFile =
-      customerIdPhotoInput && customerIdPhotoInput.files
-        ? customerIdPhotoInput.files[0]
-        : null;
-
-    if (!declinedToSignOverride.checked && !customerIdFile) {
-      throw new Error(
-        "Customer ID photo is required before submitting the waiver."
-      );
+    if (declinedToSignOverride.checked !== declinedAtCapture ||
+        (!declinedAtCapture && selectedIdPhoto() !== checkedIdFile)) {
+      throw new Error("ID photo or signature status changed. Please try submitting again.");
     }
+    const customerIdFile = checkedIdFile;
 
     const part1Blob = await canvasToBlob(topCanvas);
     const part2Blob = await canvasToBlob(bottomCanvas);
